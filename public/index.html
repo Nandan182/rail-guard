@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RailGuard — Track Vibration Monitor</title>
+<style>
+:root{--bg:#14171c;--panel:#1c2027;--line:#2a303a;--tx:#e6e9ee;--mut:#8b94a3;--ac:#38bdf8;--ac2:#22d3ee;--ok:#34d399;--wn:#fbbf24;--bd:#f87171;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh}
+nav{width:210px;background:#101318;border-right:1px solid var(--line);padding:16px 10px;flex:none;position:sticky;top:0;height:100vh}
+nav h1{font-size:16px;margin:0 8px 18px;letter-spacing:.5px}nav h1 span{color:var(--ac)}
+nav a{display:block;padding:8px 10px;border-radius:6px;color:var(--mut);text-decoration:none;margin-bottom:2px;cursor:pointer}
+nav a.on{background:#1e2530;color:var(--tx);box-shadow:inset 2px 0 var(--ac)}
+nav a:hover{color:var(--tx)}
+main{flex:1;min-width:0;padding:0 20px 30px}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+header h2{margin:0;font-size:18px;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.ok{color:var(--ok)}.wn{color:var(--wn)}.bd{color:var(--bd)}.mut{color:var(--mut)}
+.dot.ok{background:var(--ok)}.dot.bd{background:var(--bd)}.dot.wn{background:var(--wn)}
+.demo{background:#3b2f0b;border:1px solid #6b5410;color:var(--wn);padding:8px 12px;border-radius:6px;margin-bottom:14px;font-size:13px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.card h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.big{font-size:30px;font-weight:600;line-height:1.1}.sm{font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+.scroll{overflow-x:auto}
+button,select,input,textarea{background:#12151a;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font:inherit}
+button{cursor:pointer}button.p{background:#0c4a6e;border-color:#0369a1}button:hover{border-color:var(--ac)}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar{height:6px;background:#12151a;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+svg.ch{width:100%;height:auto;display:block}
+.note{font-size:12px;color:var(--mut);border-left:2px solid var(--line);padding-left:10px;margin:10px 0}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+@media(max-width:760px){body{flex-direction:column}nav{width:100%;height:auto;position:static;display:flex;overflow-x:auto;padding:8px;gap:4px}nav h1{display:none}nav a{white-space:nowrap;margin:0}main{padding:0 12px 24px}}
+@media print{nav,.noprint,.demo{display:none!important}body{background:#fff;color:#000}.card{border-color:#999;background:#fff}.mut,th{color:#444}}
+</style></head><body>
+<nav id="nav"><h1>RAIL<span>GUARD</span></h1></nav>
+<main><header><h2 id="title"></h2><div class="row" style="margin:0"><span class="pill" id="src"></span><span class="pill" id="conn"></span></div></header>
+<div id="banner"></div><div id="view"></div></main>
+<script>
+const DEF={thr:0.25,stale:5,persist:5,cool:30,bands:[85,70,50],keep:600};
+const S={mode:'demo',paused:false,range:60,online:true,buf:[],hist:[],alerts:[],cals:[],cfg:{...DEF},base:null,page:'dash',last:0,calRun:null,id:1,lastAl:{},over:0,devSeen:false};
+try{const j=JSON.parse(localStorage.getItem('rg')||'{}');if(j.cfg)Object.assign(S.cfg,j.cfg);S.cals=j.cals||[];S.base=j.base||null}catch(e){}
+const save=()=>{try{localStorage.setItem('rg',JSON.stringify({cfg:S.cfg,cals:S.cals,base:S.base}))}catch(e){}};
+const $=s=>document.querySelector(s),fx=(v,d=3)=>v==null?'—':Number(v).toFixed(d),cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tm=t=>new Date(t).toLocaleString(undefined,{hour12:false});
+const gn=s=>{let u=0,v=0;while(!u)u=Math.random();v=Math.random();return s*Math.sqrt(-2*Math.log(u))*Math.cos(6.283*v)};
+const PAGES=[['dash','Dashboard'],['live','Live Sensors'],['health','Track Health & Calibration'],['alerts','Alerts'],['history','History & Reports'],['devices','Device Management'],['config','Settings & About']];
+// ---- data
+const ref=()=>S.base?S.base.off:{x:0,y:0,z:1};
+let burst=0;
+function gen(){ // SIMULATED sample, demo mode only
+  if(!burst&&Math.random()<0.012)burst=6+Math.random()*10|0;
+  const b=burst?(burst--,gn(0.35)):0,t=Date.now();
+  return{t,ax:gn(.03)+b,ay:gn(.03)+b*.6+.01,az:1.02+gn(.03)+b,gx:gn(.8)+b*8,gy:gn(.8),gz:gn(.8),src:'simulated'};
+}
+function ingest(r){
+  const o=ref(),d=Math.hypot(r.ax-o.x,r.ay-o.y,r.az-o.z);
+  r.mag=Math.hypot(r.ax,r.ay,r.az);r.d=d;S.buf.push(r);if(S.buf.length>700)S.buf.shift();
+  const w=S.buf.slice(-25);r.rms=Math.sqrt(w.reduce((a,x)=>a+x.d*x.d,0)/w.length);S.last=r.t;if(r.devRms!=null)r.rms=r.devRms;
+  if(S.calRun)S.calRun.s.push(r);
+  if(!S.hist.length||r.t-S.hist[S.hist.length-1].t>=1000){const m=metrics();S.hist.push({...r,score:m.score,cal:S.base?S.base.id:'none'});if(S.hist.length>S.cfg.keep)S.hist.shift()}
+  rules(r);
+}
+function fresh(){return S.last&&Date.now()-S.last<S.cfg.stale*1000&&(S.mode==='demo'?S.online:true)}
+function metrics(){
+  if(!fresh())return{score:null,conf:0,f:[],state:'NO DATA'};
+  const w=S.buf.slice(-100),rms=w[w.length-1].rms,T=S.cfg.thr,n=S.base?S.base.noise:null;
+  const stab=cl(100*(1-rms/T));
+  const dev=n?cl(100*(1-Math.max(0,rms-n)/(T-n))):null;
+  const ex=cl(100-400*w.filter(x=>x.d>T).length/w.length);
+  const avail=cl(w.filter(x=>x.t>Date.now()-10000).length/50,0,1),rel=1;
+  const f=[['Vibration stability',stab,.4,'Current RMS '+fx(rms)+' g vs threshold '+fx(T,2)+' g'],
+    ['Deviation from baseline',dev==null?50:dev,.3,n?'Baseline noise '+fx(n,4)+' g':'No calibration — neutral 50 used'],
+    ['Threshold exceedances',ex,.3,w.filter(x=>x.d>T).length+' of last '+w.length+' samples above threshold']];
+  const score=Math.round(f.reduce((a,x)=>a+x[1]*x[2],0));
+  return{score,conf:Math.round(100*avail*rel*(S.base?1:.7)),f,state:band(score),avail,rel};
+}
+const band=s=>s>=S.cfg.bands[0]?'Healthy':s>=S.cfg.bands[1]?'Good':s>=S.cfg.bands[2]?'Warning':'Critical';
+const bc=s=>s==='Healthy'||s==='Good'?'ok':s==='Warning'?'wn':s==='Critical'?'bd':'mut';
+function alert(key,type,sev,msg){const now=Date.now();if(S.lastAl[key]&&now-S.lastAl[key]<S.cfg.cool*1000)return;S.lastAl[key]=now;
+  S.alerts.unshift({id:S.id++,t:now,type,sev,msg,src:S.mode==='demo'?'simulated':'real',ack:false,note:''});if(S.alerts.length>200)S.alerts.pop()}
+function rules(r){if(S.mode==='device')return;
+  const T=S.cfg.thr;S.over=r.rms>T?S.over+1:0;
+  if(S.over>=S.cfg.persist)alert('rms','vibration',r.rms>1.5*T?'critical':'warning','Suspected vibration anomaly — inspect and validate (RMS '+fx(r.rms)+' g > '+fx(T,2)+' g)');
+  if(r.d>4*T)alert('spike','vibration','warning','Sudden spike — inspect and validate (peak '+fx(r.d)+' g)');
+}
+function tick(){
+  if(S.mode==='demo'&&S.online)ingest(gen());
+  if(S.mode==='demo'&&S.last&&!fresh())alert('stale','hardware','warning',S.mode==='demo'?'Stale data — ESP8266 connection lost (simulated outage)':'Stale data — no readings for '+S.cfg.stale+' s');
+}
+setInterval(tick,200);
+setInterval(()=>{const d=PAGE[S.page].dyn;if(d&&!S.paused&&$('#dyn'))$('#dyn').innerHTML=d();head()},1000);
+// ---- charts
+function chart(series,o={}){
+  const W=640,H=o.h||140,P=28;let all=series.flatMap(s=>s.d);if(o.thr!=null)all=all.concat(o.thr);
+  if(!all.length)return'<div class="empty">No data</div>';
+  let lo=o.min!=null?o.min:Math.min(...all),hi=o.max!=null?o.max:Math.max(...all);if(hi-lo<1e-6){hi+=.5;lo-=.5}
+  const y=v=>H-8-(v-lo)/(hi-lo)*(H-16),pl=s=>s.d.map((v,i)=>(P+i/(Math.max(1,s.d.length-1))*(W-P-4)).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  return`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label||'chart'}"><line x1="${P}" x2="${W}" y1="${H-8}" y2="${H-8}" stroke="#2a303a"/><text x="2" y="12" fill="#8b94a3" font-size="10">${fx(hi,2)}</text><text x="2" y="${H-10}" fill="#8b94a3" font-size="10">${fx(lo,2)}</text>`+
+  (o.thr!=null?`<line x1="${P}" x2="${W}" y1="${y(o.thr)}" y2="${y(o.thr)}" stroke="#f87171" stroke-dasharray="4 3"/>`:'')+
+  series.map(s=>`<polyline fill="none" stroke="${s.c}" stroke-width="1.4" points="${pl(s)}"/>`).join('')+'</svg>'+
+  (series.length>1?`<div class="sm mut">`+series.map(s=>`<span style="color:${s.c}">● ${s.n}</span>`).join(' &nbsp; ')+'</div>':'');
+}
+const win=()=>{const n=S.range*5;return S.buf.slice(-n)};
+const C=['#38bdf8','#22d3ee','#a78bfa'];
+// ---- pages
+const srcTag=()=>S.mode==='demo'?'<span class="wn">SIMULATED</span>':'<span class="ok">REAL</span>';
+const PAGE={
+dash:{t:'Dashboard',html:()=>'<div id="dyn">'+PAGE.dash.dyn()+'</div>',dyn(){
+  const m=metrics(),r=S.buf[S.buf.length-1],ok=fresh(),al=S.alerts.slice(0,4);
+  return`<div class="grid">
+<div class="card"><h3>Track status</h3><div class="big ${bc(m.state)}">${m.state==='NO DATA'?'UNKNOWN / NO DATA':m.state.toUpperCase()}</div><div class="sm mut">Prototype indicator, not a safety verdict</div></div>
+<div class="card"><h3>Track health score</h3><div class="big">${m.score==null?'—':m.score}<span class="mut sm"> / 100</span></div><div class="bar"><i style="width:${m.score||0}%"></i></div></div>
+<div class="card"><h3>Data confidence</h3><div class="big">${ok?m.conf+'%':'—'}</div><div class="sm mut">Separate from health score</div></div>
+<div class="card"><h3>ESP8266 / sensor</h3><div><span class="dot ${ok?'ok':'bd'}"></span> ${ok?'Online':'Offline'} · sensor ${ok?'reading':'no data'}</div><div class="sm mut">Last received: ${S.last?tm(S.last):'never'}</div></div></div>
+<div class="grid"><div class="card"><h3>Acceleration (g)</h3>${r&&ok?`X ${fx(r.ax)}<br>Y ${fx(r.ay)}<br>Z ${fx(r.az)}`:'<span class="mut">No data</span>'}</div>
+<div class="card"><h3>Gyroscope (°/s)</h3>${r&&ok?`X ${fx(r.gx,2)}<br>Y ${fx(r.gy,2)}<br>Z ${fx(r.gz,2)}`:'<span class="mut">No data</span>'}</div>
+<div class="card"><h3>Vibration</h3>|a| ${r&&ok?fx(r.mag)+' g':'—'}<br>RMS (dynamic, 25 samples) ${r&&ok?fx(r.rms)+' g':'—'}<br>Threshold ${fx(S.cfg.thr,2)} g</div></div>
+<div class="card"><h3>Vibration RMS · last ${S.range}s</h3>${chart([{d:win().map(x=>x.rms),c:C[0],n:'RMS'}],{thr:S.cfg.thr,min:0,label:'RMS chart'})}</div>
+<div class="card" style="margin-top:12px"><h3>Recent alerts</h3>${al.length?al.map(a=>`<div class="sm"><span class="${a.sev==='critical'?'bd':'wn'}">${a.sev}</span> · ${tm(a.t)} · ${a.msg} <span class="mut">[${a.src}]</span></div>`).join(''):'<span class="mut">None</span>'}</div>`}},
+live:{t:'Live Sensors',html:()=>`<div class="row noprint"><button id="pz">${S.paused?'Resume':'Pause'}</button><select id="rg">${[30,60,120].map(v=>`<option value="${v}" ${S.range==v?'selected':''}>Last ${v} s</option>`).join('')}</select></div><div id="dyn">${PAGE.live.dyn()}</div>`,
+  bind(){$('#pz').onclick=()=>{S.paused=!S.paused;go('live')};$('#rg').onchange=e=>{S.range=+e.target.value;$('#dyn').innerHTML=PAGE.live.dyn()}},
+  dyn(){const w=win();if(!w.length||!fresh())return'<div class="card empty">No live data. '+(S.mode==='device'?'Waiting for the registered ESP8266.':'Demo device is offline.')+'</div>';
+   const avg=k=>fx(w.slice(-25).reduce((a,x)=>a+x[k],0)/Math.min(25,w.length));
+   return`<div class="grid"><div class="card"><h3>Rolling average (g)</h3>X ${avg('ax')} · Y ${avg('ay')} · Z ${avg('az')}</div><div class="card"><h3>Sampling</h3>~5 Hz · ${S.paused?'<span class="wn">paused</span>':'live'}<br>Source: ${srcTag()}</div><div class="card"><h3>Baseline</h3>${S.base?'Noise '+fx(S.base.noise,4)+' g':'Not calibrated'}</div></div>
+   <div class="card"><h3>Acceleration X/Y/Z (g)</h3>${chart(['ax','ay','az'].map((k,i)=>({d:w.map(x=>x[k]),c:C[i],n:k.slice(1).toUpperCase()})),{label:'acceleration'})}</div>
+   <div class="card" style="margin-top:12px"><h3>Gyroscope X/Y/Z (°/s)</h3>${chart(['gx','gy','gz'].map((k,i)=>({d:w.map(x=>x[k]),c:C[i],n:k.slice(1).toUpperCase()})),{label:'gyroscope'})}</div>
+   <div class="card" style="margin-top:12px"><h3>Vibration RMS vs threshold (g)</h3>${chart([{d:w.map(x=>x.rms),c:C[1],n:'RMS'}],{thr:S.cfg.thr,min:0,label:'rms'})}</div>`}},
+health:{t:'Track Health & Calibration',html:()=>`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div id="dyn">${PAGE.health.dyn()}</div>
+ <div><div class="card"><h3>Guided calibration</h3><ol class="sm" style="padding-left:18px;margin:0 0 8px"><li>Mount the sensor in its final position and keep it stationary.</li><li>Choose a duration and start. Do not touch the rail.</li><li>Offsets (gravity + orientation) and noise are estimated and saved.</li></ol>
+ <label>Duration (s)</label><input id="cd" type="number" value="10" min="3" max="120"><div class="row" style="margin-top:10px"><button class="p" id="cs">Start calibration</button><span id="cp" class="sm mut"></span></div>
+ <div class="note">Baseline calibration characterises this sensor at this position. It does not establish certified railway safety limits. Recalibrate after repositioning the sensor.</div></div>
+ <div class="card" style="margin-top:12px"><h3>Calibration profiles</h3>${S.cals.length?`<div class="scroll"><table><tr><th>ID</th><th>Saved</th><th>Noise (g)</th><th>Source</th></tr>${S.cals.slice().reverse().map(c=>`<tr><td>${c.id}</td><td>${tm(c.t)}</td><td>${fx(c.noise,4)}</td><td>${c.src}</td></tr>`).join('')}</table></div>`:'<span class="mut">None yet</span>'}</div></div></div>`,
+ bind(){$('#cs').onclick=()=>{if(!fresh()){$('#cp').textContent='No live data to calibrate from.';return}const d=Math.max(3,+$('#cd').value||10);S.calRun={s:[],end:Date.now()+d*1000};$('#cs').disabled=true;
+  const iv=setInterval(()=>{const left=Math.ceil((S.calRun.end-Date.now())/1000);$('#cp').textContent='Collecting… '+left+' s';if(left<=0){clearInterval(iv);finishCal()}},300)}},
+ dyn(){const m=metrics();if(m.score==null)return'<div class="card empty">UNKNOWN / NO DATA<br><span class="sm">No fresh sensor data — no score is shown.</span></div>';
+  const h=S.hist.slice(-120).map(x=>x.score).filter(v=>v!=null);
+  return`<div class="card"><h3>Health score</h3><div class="big ${bc(m.state)}">${m.score} · ${m.state}</div><div class="sm mut">Confidence ${m.conf}% · bands ${S.cfg.bands.join('/')} (provisional)</div>
+  <h3 style="margin-top:14px">Factor breakdown</h3>${m.f.map(f=>`<div class="sm" style="margin-bottom:8px">${f[0]} <span class="mut">(weight ${f[2]})</span> — <b>${Math.round(f[1])}</b><div class="bar"><i style="width:${f[1]}%"></i></div><span class="mut">${f[3]}</span></div>`).join('')}
+  <div class="note">Score = weighted mean of the factors above. Data availability and sensor reliability lower the confidence figure, not the score. A prototype indicator, not proof a track is safe or cracked.</div></div>
+  <div class="card" style="margin-top:12px"><h3>Score trend</h3>${chart([{d:h,c:C[0],n:'score'}],{min:0,max:100,label:'score trend'})}</div>`}},
+alerts:{t:'Alerts',html(){const f=S.af||{t:'all',s:'all'};const l=S.alerts.filter(a=>(f.t==='all'||a.type===f.t)&&(f.s==='all'||(f.s==='open'?!a.ack:a.ack)));
+ return`<div class="row noprint"><select id="ft">${['all','vibration','hardware'].map(v=>`<option ${f.t==v?'selected':''}>${v}</option>`).join('')}</select><select id="fs">${['all','open','acknowledged'].map(v=>`<option value="${v==='acknowledged'?'ack':v}" ${f.s==(v==='acknowledged'?'ack':v)?'selected':''}>${v}</option>`).join('')}</select></div>
+ <div class="card">${l.length?`<div class="scroll"><table><tr><th>Time</th><th>Type</th><th>Severity</th><th>Message</th><th>Source</th><th>Action</th></tr>${l.map(a=>`<tr><td>${tm(a.t)}</td><td>${a.type}</td><td class="${a.sev==='critical'?'bd':'wn'}">${a.sev}</td><td>${a.msg}${a.note?`<div class="sm mut">Note: ${a.note}</div>`:''}</td><td>${a.src}</td><td>${a.ack?'<span class="ok">acknowledged</span>':`<button data-a="${a.id}">Acknowledge</button>`}</td></tr>`).join('')}</table></div>`:'<div class="empty">No alerts match.</div>'}</div>
+ <div class="note">Alerts use a persistence window (${S.cfg.persist} samples) and a ${S.cfg.cool} s cooldown per type. They flag suspected anomalies for inspection; none is a confirmed crack.</div>`},
+ bind(){S.af=S.af||{t:'all',s:'all'};$('#ft').onchange=e=>{S.af.t=e.target.value;go('alerts')};$('#fs').onchange=e=>{S.af.s=e.target.value;go('alerts')};
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=S.alerts.find(x=>x.id==b.dataset.a),n=prompt('Note (optional):','');a.ack=true;a.note=n||'';ackServer(a,n);go('alerts')})}},
+history:{t:'History & Reports',html(){const h=S.hist;
+ return`<div class="row noprint"><button id="ex" ${h.length?'':'disabled'}>Export CSV</button><button id="pr">Print report</button></div>
+ <div class="card"><h3>Summary</h3>Records: ${h.length} (1 per second, in-session) · Window: ${h.length?tm(h[0].t)+' → '+tm(h[h.length-1].t):'—'}<br>Timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone} · Units: g, °/s<br>Sensor profile: MPU6050 (demo) · Calibration: ${S.base?S.base.id:'none'} · Threshold: ${fx(S.cfg.thr,2)} g RMS · Sources: ${[...new Set(h.map(x=>x.src))].join(', ')||'—'}<br>Alerts: ${S.alerts.length} (${S.alerts.filter(a=>!a.ack).length} open)</div>
+ <div class="card" style="margin-top:12px"><h3>Health score history</h3>${chart([{d:h.map(x=>x.score??0),c:C[0],n:'score'}],{min:0,max:100,label:'history'})}</div>
+ <div class="card" style="margin-top:12px"><h3>Vibration RMS history (g)</h3>${chart([{d:h.map(x=>x.rms),c:C[1],n:'RMS'}],{thr:S.cfg.thr,min:0,label:'rms history'})}</div>
+ <div class="note">Gaps: a gap larger than the stale timeout means no readings were received; this view does not interpolate. History is held in this browser session only. Persistent storage needs the backend.</div>`},
+ bind(){$('#pr').onclick=()=>window.print();$('#ex').onclick=()=>{const rows=['time_iso,source,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,rms_g,score,calibration,threshold_g'].concat(S.hist.map(x=>[new Date(x.t).toISOString(),x.src,fx(x.ax,4),fx(x.ay,4),fx(x.az,4),fx(x.gx,3),fx(x.gy,3),fx(x.gz,3),fx(x.rms,4),x.score??'',x.cal,S.cfg.thr].join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='railguard-history.csv';a.click()}}},
+devices:{t:'Device Management',html(){const ok=fresh();
+ return`<div class="card"><h3>Registered devices</h3><div class="scroll"><table><tr><th>Device</th><th>Sensor</th><th>Status</th><th>Last heartbeat</th><th>Firmware</th><th class="noprint">Access</th></tr>
+ <tr><td>demo-device-01 <span class="wn">(SIMULATED)</span></td><td>MPU6050 profile</td><td>${S.mode==='demo'&&S.online?'<span class="ok">online</span>':'<span class="bd">offline</span>'}</td><td>${S.mode==='demo'&&S.last?tm(S.last):'—'}</td><td>n/a (simulated)</td><td></td></tr>
+ <tbody id="rr">${realRows()}</tbody></table></div>
+ <div class="row" style="margin-top:12px"><button id="tg" class="noprint">${S.online?'Simulate ESP8266 outage':'Restore demo device'}</button><button id="rg1" class="noprint" ${API.ok?'':'disabled title="Open this page from the RailGuard server"'}>Register device / issue token</button></div>
+ <div class="note">Tokens are generated by the backend and stored only as a hash. A token is shown once; rotate it if lost. A new device stays PENDING until you allow it here.</div></div>
+ <div class="card" style="margin-top:12px"><h3>Diagnostic checklist</h3><div class="sm"><b>Sensor not detected:</b> check SDA→D2 (GPIO4), SCL→D1 (GPIO5), common GND, module supply voltage, and I2C address (0x68 or 0x69).<br><b>Wi-Fi failure:</b> 2.4 GHz network only; verify SSID/password in the sketch; watch serial at 115200 baud.<br><b>Invalid payload:</b> server returns 400; check field names, units (g, °/s) and ISO timestamp.<br><b>Authentication failure:</b> server returns 401/403; token missing, rotated, or for another device.</div></div>`},
+ bind(){$('#tg').onclick=()=>{S.online=!S.online;go('devices')};devBind()}},
+config:{t:'Settings & About',html(){const c=S.cfg;const i=(k,l,st='any')=>`<div><label>${l}</label><input data-k="${k}" type="number" step="${st}" value="${c[k]}"></div>`;
+ return`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"><div class="card"><h3>Settings</h3>
+ <label>Data source</label><select id="md"><option value="demo" ${S.mode==='demo'?'selected':''}>Demo device (simulated)</option><option value="device" ${S.mode==='device'?'selected':''}>Registered ESP8266 (real)</option></select>
+ <div class="grid" style="margin:0">${i('thr','RMS threshold (g)','0.01')}${i('stale','Stale timeout (s)')}${i('persist','Persistence (samples)')}${i('cool','Alert cooldown (s)')}${i('keep','History retention (records)')}</div>
+ <label>Health bands: Healthy ≥ / Good ≥ / Warning ≥</label><div class="row"><input id="b0" type="number" value="${c.bands[0]}" style="width:80px"><input id="b1" type="number" value="${c.bands[1]}" style="width:80px"><input id="b2" type="number" value="${c.bands[2]}" style="width:80px"></div>
+ <div class="row"><button class="p" id="sv">Save</button><button id="rs">Reset defaults</button><span id="ok" class="sm ok"></span></div>
+ <div class="note">Switching to real mode clears simulated data and shows NO DATA until a real reading arrives. Thresholds are provisional prototype values.</div></div>
+ <div class="card"><h3>About RailGuard</h3><div class="sm"><p>RailGuard is a college prototype that monitors rail vibration using an ESP8266 NodeMCU and an MPU6050 or MPU6500 over I2C (D1=SCL, D2=SDA). Compatibility depends on the module, its I2C address and the library; verify the WHO_AM_I register on your board and check voltage tolerance of every pin.</p>
+ <p><b>Data flow:</b> sensor → ESP8266 (RMS over a rolling window) → authenticated HTTPS POST → backend + database → this dashboard.</p>
+ <p><b>Method:</b> mount sensor, calibrate while stationary, compare RMS with baseline noise, then test with controlled taps or known loads to choose thresholds.</p>
+ <p><b>Limits:</b> a single accelerometer cannot localise or confirm a crack.</p>
+ <div class="note" style="color:var(--wn)">Safety disclaimer: vibration measurements can indicate abnormal conditions but cannot independently confirm a railway crack or establish that infrastructure is safe. Real deployment needs validated test methods and professional inspection.</div>
+ <p class="mut"><b>Platform status:</b> this hosted build is the frontend with a working demo. The backend API, database and firmware are separate deliverables and not yet connected here.</p></div></div></div>`},
+ bind(){$('#md').onchange=e=>{const v=e.target.value;if(v==='device'&&!confirm('Allow RailGuard to receive and display accelerometer and gyroscope data from your ESP8266 + MPU6050/6500?\n\nSimulated data will be cleared. Each device must also be approved individually.')){e.target.value=S.mode;return}S.mode=v;S.buf=[];S.hist=[];S.last=0;S.base=null;S.alerts=[];save();head();banner();startReal()};
+  $('#sv').onclick=()=>{document.querySelectorAll('[data-k]').forEach(e=>{const v=+e.value;if(v>0)S.cfg[e.dataset.k]=v});const b=[+$('#b0').value,+$('#b1').value,+$('#b2').value];if(b[0]>b[1]&&b[1]>b[2])S.cfg.bands=b;save();syncCfg();$('#ok').textContent='Saved'};
+  $('#rs').onclick=()=>{S.cfg={...DEF};save();go('config')}}}
+};
+function finishCal(){const s=S.calRun.s;S.calRun=null;if(s.length<5){$('#cp').textContent='Not enough samples.';$('#cs').disabled=false;return}
+  const m=k=>s.reduce((a,x)=>a+x[k],0)/s.length,off={x:m('ax'),y:m('ay'),z:m('az')};
+  const noise=s[0].devRms!=null?s.reduce((a,x)=>a+x.devRms,0)/s.length:Math.sqrt(s.reduce((a,x)=>a+(x.ax-off.x)**2+(x.ay-off.y)**2+(x.az-off.z)**2,0)/s.length);
+  const c={id:'cal-'+(S.cals.length+1),t:Date.now(),off,noise,src:S.mode==='demo'?'simulated':'real'};S.cals.push(c);S.base=c;save();postCal(c);go('health')}
+
+// ---- backend client + permission flow
+const API={ok:false,devs:[],skew:0,since:0,dev:null,timer:null,n:0,asked:{}};
+async function api(p,o={}){let k=sessionStorage.getItem('rgkey');if(!k){k=prompt('Admin key (ADMIN_KEY from the server .env):');if(!k)throw new Error('Admin key required');sessionStorage.setItem('rgkey',k.trim())}
+  const r=await fetch('/api/v1'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:o.body?JSON.stringify(o.body):undefined});
+  const j=await r.json().catch(()=>({}));if(r.status===401){sessionStorage.removeItem('rgkey');throw new Error('Invalid admin key')}if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+function startReal(){clearInterval(API.timer);API.since=0;API.dev=null;API.n=0;if(S.mode!=='device'||!API.ok)return;
+  api('/settings').then(s=>{S.cfg.thr=s.thr_rms;S.cfg.cool=s.cooldown_s;S.cfg.stale=s.stale_s}).catch(()=>{});
+  pollReal();API.timer=setInterval(pollReal,1000)}
+async function pollReal(){try{
+  const j=await api('/devices');API.skew=Date.now()-j.serverNow;API.devs=j.devices;
+  const pend=j.devices.find(d=>d.status==='pending'&&d.lastHeartbeat&&!API.asked[d.deviceId]);if(pend){API.asked[pend.deviceId]=1;askPerm(pend)}
+  const ap=j.devices.filter(d=>d.status==='approved');if(!API.dev||!ap.find(d=>d.deviceId===API.dev))API.dev=ap[0]?ap[0].deviceId:null;
+  if(API.dev){const h=await api('/devices/'+API.dev+'/history?limit=300&since='+API.since);
+    for(const x of h.items){API.since=Math.max(API.since,x.ts);ingest({t:x.ts+API.skew,ax:x.accelX,ay:x.accelY,az:x.accelZ,gx:x.gyroX,gy:x.gyroY,gz:x.gyroZ,devRms:x.vibrationRms,src:'real'})}
+    if(API.n++%3===0){const a=await api('/alerts?limit=100');S.alerts=a.alerts.map(x=>({id:x.id,t:x.ts+API.skew,type:x.type,sev:x.severity,msg:x.message,src:x.source,ack:!!x.acknowledged,note:x.note||''}))}}
+}catch(e){API.err=e.message}}
+function askPerm(d){const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px';
+  m.innerHTML=`<div class="card" style="max-width:420px"><h3>Device requesting access</h3><p><b>${esc(d.deviceId)}</b> (${esc(d.sensorType)}) is asking to send accelerometer and gyroscope data from its ESP8266 to this dashboard.</p><p class="sm mut">Allow only a device you registered and flashed yourself. Until you allow it, its readings are rejected.</p><div class="row"><button class="p" id="pa">Allow</button><button id="pd">Deny</button></div></div>`;
+  document.body.appendChild(m);const done=a=>async()=>{m.remove();try{await api('/devices/'+encodeURIComponent(d.deviceId)+'/'+a,{method:'POST'});if(S.page==='devices')loadDevs()}catch(e){alert(e.message)}};
+  $('#pa').onclick=done('approve');$('#pd').onclick=done('deny')}
+const realRows=()=>!API.ok?'<tr><td colspan="6" class="mut">Backend not reachable.</td></tr>':API.devs.length?API.devs.map(d=>`<tr><td>${esc(d.deviceId)}</td><td>${esc(d.sensorType)}</td><td>${d.online?'<span class="ok">online</span>':'<span class="mut">offline</span>'} · ${esc(d.status)}</td><td>${d.lastHeartbeat?esc(tm(d.lastHeartbeat+API.skew)):'—'}</td><td>${esc(d.firmware||'—')}${d.uptimeS!=null?' · up '+esc(d.uptimeS)+' s':''}</td><td class="noprint">${d.status!=='approved'?`<button data-ap="${esc(d.deviceId)}">Allow</button>`:''} ${d.status!=='denied'?`<button data-dn="${esc(d.deviceId)}">Deny</button>`:''} <button data-rt="${esc(d.deviceId)}">Rotate token</button></td></tr>`).join(''):'<tr><td colspan="6" class="mut">No real devices registered yet.</td></tr>';
+function bindRows(){const q=(a,f)=>document.querySelectorAll('['+a+']').forEach(b=>b.onclick=()=>f(b.getAttribute(a)));
+  q('data-ap',id=>act(id,'approve'));q('data-dn',id=>act(id,'deny'));
+  q('data-rt',async id=>{if(!confirm('Rotate token for '+id+'? The device stops working until it is reflashed with the new token.'))return;try{const j=await api('/devices/'+encodeURIComponent(id)+'/rotate',{method:'POST'});prompt('New token for '+id+' (shown once, copy it now):',j.token)}catch(e){alert(e.message)}})}
+async function act(id,a){try{await api('/devices/'+encodeURIComponent(id)+'/'+a,{method:'POST'});loadDevs()}catch(e){alert(e.message)}}
+async function loadDevs(){if(!API.ok)return;try{const j=await api('/devices');API.devs=j.devices;API.skew=Date.now()-j.serverNow;if($('#rr')){$('#rr').innerHTML=realRows();bindRows()}}catch(e){if($('#rr'))$('#rr').innerHTML='<tr><td colspan="6" class="bd">'+esc(e.message)+'</td></tr>'}}
+function devBind(){if(!API.ok)return;loadDevs();const b=$('#rg1');if(b)b.onclick=async()=>{const id=prompt('Device ID (3–32 chars: letters, digits, - or _):','railguard-esp8266-01');if(!id)return;const t=confirm('Is the module an MPU6500?\nOK = MPU6500, Cancel = MPU6050')?'MPU6500':'MPU6050';
+  try{const j=await api('/devices',{method:'POST',body:{deviceId:id,sensorType:t}});prompt('Token for '+id+' (shown once). Paste it into DEVICE_TOKEN in the sketch:',j.token);loadDevs()}catch(e){alert(e.message)}}}
+async function ackServer(a,n){if(S.mode==='device'&&API.ok)try{await api('/alerts/'+a.id+'/acknowledge',{method:'POST',body:{note:n||''}})}catch(e){}}
+function postCal(c){if(S.mode==='device'&&API.ok&&API.dev)api('/calibrations',{method:'POST',body:{deviceId:API.dev,offsets:c.off,noise:c.noise,durationS:10,sensorType:(API.devs.find(d=>d.deviceId===API.dev)||{}).sensorType||'MPU6050'}}).catch(()=>{})}
+function syncCfg(){if(S.mode==='device'&&API.ok)api('/settings',{method:'PUT',body:{thr_rms:S.cfg.thr,cooldown_s:S.cfg.cool,stale_s:S.cfg.stale}}).catch(()=>{})}
+// ---- shell
+function head(){const ok=fresh();$('#src').innerHTML='Source: '+(S.mode==='demo'?'<b class="wn">DEMO / SIMULATED</b>':'<b class="ok">REAL</b>');
+  $('#conn').innerHTML=`<span class="dot ${ok?'ok':'bd'}"></span>${ok?'Device online':S.last?'Device offline':'Waiting for device'}`}
+function banner(){$('#banner').innerHTML=S.mode==='demo'?'<div class="demo"><b>DEMO / SIMULATED DATA.</b> Every value, chart and alert below is generated in your browser. No hardware is connected.</div>':'<div class="demo">Real-device mode: NO DATA until an approved ESP8266 sends valid readings.'+(API.ok?'':' Backend not reachable: open this page from the RailGuard server.')+'</div>'}
+function go(p){S.page=p;history.replaceState(null,'','#'+p);$('#title').textContent=PAGE[p].t;$('#view').innerHTML=PAGE[p].html();PAGE[p].bind&&PAGE[p].bind();
+  document.querySelectorAll('#nav a').forEach(a=>a.className=a.dataset.p===p?'on':'');head();banner()}
+$('#nav').innerHTML+=PAGES.map(p=>`<a data-p="${p[0]}">${p[1]}</a>`).join('');
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.p));
+for(let i=0;i<30;i++)ingest(gen());
+go(PAGE[location.hash.slice(1)]?location.hash.slice(1):'dash');
+fetch('/api/v1/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok){API.ok=true;banner();if(S.page==='devices')go('devices')}}).catch(()=>{});
+</script></body></html>

@@ -1,0 +1,10 @@
+{
+  "deviceId": "railguard-esp8266-01",
+  "sensorType": "MPU6500",
+  "accelX": 0.012, "accelY": -0.008, "accelZ": 1.003,
+  "gyroX": 0.42, "gyroY": -0.15, "gyroZ": 0.07,
+  "vibrationRms": 0.021,
+  "sampleRateHz": 100,
+  "firmwareVersion": "0.1.0",
+  "source": "real"
+}

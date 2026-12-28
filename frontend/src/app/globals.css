@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-color: #0D0F12;
+    --surface-color: #1B1E23;
+    --surface-secondary: #13161B;
+    --border-color: rgba(168, 188, 210, 0.16);
+    --accent-silver: #A8BCD2;
+    --accent-blue: #2457FF;
+    --text-primary: #F1F5F9;
+    --text-secondary: #8E9CAE;
+    --text-muted: #5A6676;
+  }
+
+  body {
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: var(--font-sora), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Cinematic 3D Lighting & Card Effects */
+.cinematic-bg {
+  background-color: #0D0F12;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(36, 87, 255, 0.12) 0%, transparent 60%),
+    radial-gradient(circle at 100% 100%, rgba(168, 188, 210, 0.05) 0%, transparent 50%);
+}
+
+.cinematic-surface {
+  background: linear-gradient(145deg, rgba(27, 30, 35, 0.85) 0%, rgba(19, 22, 27, 0.95) 100%);
+  border: 1px solid rgba(168, 188, 210, 0.14);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.cinematic-surface:hover {
+  border-color: rgba(168, 188, 210, 0.28);
+}
+
+.cinematic-glow-silver {
+  box-shadow: 0 0 25px -5px rgba(168, 188, 210, 0.25);
+}
+
+.cinematic-glow-blue {
+  box-shadow: 0 0 30px -5px rgba(36, 87, 255, 0.35);
+}
+
+.cinematic-button {
+  background: linear-gradient(135deg, #1B1E23 0%, #13161B 100%);
+  color: #F1F5F9;
+  border: 1px solid rgba(168, 188, 210, 0.22);
+  padding: 0.5rem 1.1rem;
+  font-family: var(--font-sora), sans-serif;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  border-radius: 0.5rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.cinematic-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #242930 0%, #1B1E23 100%);
+  border-color: #A8BCD2;
+  color: #FFFFFF;
+  box-shadow: 0 0 20px -3px rgba(168, 188, 210, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+.cinematic-button-primary {
+  background: linear-gradient(135deg, #A8BCD2 0%, #7B93AC 100%);
+  color: #0D0F12;
+  border: 1px solid #C4D3E3;
+  padding: 0.5rem 1.1rem;
+  font-family: var(--font-sora), sans-serif;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  border-radius: 0.5rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 15px rgba(168, 188, 210, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+}
+
+.cinematic-button-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #C4D3E3 0%, #A8BCD2 100%);
+  box-shadow: 0 0 25px rgba(168, 188, 210, 0.5);
+  transform: translateY(-1px);
+}
+
+.cinematic-button-danger {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(185, 28, 28, 0.3) 100%);
+  color: #F87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  padding: 0.5rem 1.1rem;
+  font-family: var(--font-sora), sans-serif;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  border-radius: 0.5rem;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.cinematic-button-danger:hover:not(:disabled) {
+  background: #EF4444;
+  color: #FFFFFF;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+}
+
+/* Monospace telemetry data */
+.font-mono-telemetry {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, "IBM Plex Mono", Menlo, Consolas, monospace;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* Chrome metallic gradient text */
+.text-metallic {
+  background: linear-gradient(180deg, #FFFFFF 0%, #A8BCD2 70%, #687A8F 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

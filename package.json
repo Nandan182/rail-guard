@@ -1,0 +1,30 @@
+{
+  "name": "railguard",
+  "version": "1.0.0",
+  "description": "RailGuard — Educational Railway Track Vibration Telemetry System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests.js",
+    "frontend:dev": "npm run dev --prefix frontend",
+    "frontend:build": "npm run build --prefix frontend",
+    "frontend:start": "npm run start --prefix frontend"
+  },
+  "keywords": [
+    "railguard",
+    "esp8266",
+    "mpu6050",
+    "iot",
+    "vibration-telemetry",
+    "railway-safety"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.6"
+  },
+  "private": true
+}
