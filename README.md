@@ -5,6 +5,32 @@
 
 RailGuard is an educational **wayside railway track condition monitoring** prototype. A trackside accelerometer detects wheel impacts and abnormal vibration in real time, triggers an immediate local hardware alarm (OLED alert + buzzer) with sub-second response, and streams authenticated telemetry over Wi-Fi to a web dashboard that computes a continuous **0–100 Track Health Score**.
 
+<p align="center">
+  <img src="docs/media/01-dashboard.jpg" alt="RailGuard Track Dashboard showing real-time health score, vibration KPIs, and live graph" width="100%" />
+  <br />
+  <sub><b>Track Dashboard</b> — Real Hardware vs. Demo Simulation toggle, Track Health Score bar, and rolling vibration chart.</sub>
+</p>
+
+---
+
+## Screenshots & Hardware Prototype
+
+| Live 3-Axis Vibration Monitor | Physical Breadboard Prototype |
+| :---: | :---: |
+| <img src="docs/media/02-live-monitor.jpg" alt="Live 3-axis vibration waveform with hover tooltip" width="100%" /> | <img src="docs/media/03-hardware-prototype.jpg" alt="RailGuard hardware prototype with Arduino Nano, ESP8266 NodeMCU, MPU6050, and buzzer" width="100%" /> |
+| <sub>Real-time X/Y/Z axis breakdown (sway, direction, vertical impact) with interactive tooltip diagnostics.</sub> | <sub>Powered dual-MCU setup: Arduino Nano (left), ESP8266 NodeMCU ESP-12E (center), MPU6050 sensor (bottom right), and active buzzer (right).</sub> |
+
+| Device Provisioning & Wiring Guide | Stationary Zero Baseline Calibration |
+| :---: | :---: |
+| <img src="docs/media/04-device-management.jpg" alt="Track Sensor Nodes registration, fleet table, and ESP8266 configuration guide" width="100%" /> | <img src="docs/media/05-calibration.jpg" alt="Track Sensor Zero Calibration wizard and median baseline algorithm" width="100%" /> |
+| <sub>Register nodes, issue one-time Bearer tokens, approve/deny access, and copy placeholder firmware config.</sub> | <sub>Guided 30-window stationary calibration using outlier-resistant median baseline computation.</sub> |
+
+<p align="center">
+  <img src="docs/media/06-settings-scoring.jpg" alt="System settings, educational safety disclaimer, and Track Health Score calculation card" width="90%" />
+  <br />
+  <sub><b>Thresholds, Scoring & Safety Scope</b> — Configurable parameters, transparent scoring walkthrough, and explicit educational prototype disclaimer.</sub>
+</p>
+
 ---
 
 ## How It Works (End-to-End Architecture)
@@ -218,6 +244,7 @@ rail-guard/
 │   ├── railguard_esp8266/         # ESP8266 Wi-Fi bridge & standalone sketches
 │   └── railguard_nano/            # Arduino Nano MPU6050 (+ optional OLED) sketches
 ├── frontend/                      # Next.js 16 + React 19 + TypeScript dashboard
+├── docs/media/                    # Curated dashboard & hardware prototype images
 ├── PROJECT_LOG.md                 # Decisions, progress, issues, and pending tasks
 └── README.md
 ```

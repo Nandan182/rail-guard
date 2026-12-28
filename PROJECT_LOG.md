@@ -2,6 +2,14 @@
 
 > Never place passwords, tokens, API keys, or private LAN details in this file.
 
+## 2026-12-28 — Added Curated Screenshots & Hardware Photo to README
+
+### What Was Done
+- Reviewed 7 uploaded screenshots/photos for visual quality and checked each image for visible secrets (passwords, tokens, `ADMIN_KEY`, private IPs); all selected images were clean.
+- Selected 6 curated images in logical recruiter order under `docs/media/` (`01-dashboard.jpg` through `06-settings-scoring.jpg`, ~1.06 MB total).
+- Excluded the repetitive offline-alert log screenshot (`DEVICE_OFFLINE` repeated rows) to keep the showcase crisp and focused.
+- Embedded hero image + 2-column showcase gallery + centered scoring/settings highlight in `README.md`.
+
 ## 2026-12-28 — Pre-Publish Security Hardening & GitHub Release Preparation
 
 ### What Was Done
